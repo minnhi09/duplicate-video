@@ -1,0 +1,52 @@
+{
+  "global": {
+    "小红书": "Xiaohongshu",
+    "抖音": "Douyin",
+    "闺蜜": "bạn thân",
+    "种草": "giới thiệu sản phẩm",
+    "拔草": "mua sản phẩm đã được giới thiệu",
+    "安利": "giới thiệu/khuyên dùng",
+    "干货": "kiến thức thực tế",
+    "好物": "sản phẩm tốt"
+  },
+  "categories": {
+    "beauty": {
+      "面膜": "mặt nạ dưỡng da",
+      "精华液": "tinh chất",
+      "防晒霜": "kem chống nắng",
+      "底妆": "lớp nền",
+      "定妆": "cố định lớp trang điểm",
+      "卸妆": "tẩy trang",
+      "水乳": "nước hoa hồng và sữa dưỡng",
+      "眼霜": "kem mắt",
+      "美白": "làm trắng da",
+      "抗老": "chống lão hóa",
+      "刷酸": "peel da bằng acid"
+    },
+    "tech": {
+      "人工智能": "trí tuệ nhân tạo",
+      "算法": "thuật toán",
+      "芯片": "chip",
+      "手机": "điện thoại",
+      "电脑": "máy tính",
+      "软件": "phần mềm",
+      "硬件": "phần cứng"
+    },
+    "food": {
+      "红烧": "kho/om",
+      "清蒸": "hấp",
+      "爆炒": "xào nhanh lửa lớn",
+      "卤味": "đồ nấu nước lạp",
+      "火锅": "lẩu",
+      "奶茶": "trà sữa",
+      "烧烤": "nướng BBQ"
+    },
+    "lifestyle": {
+      "打卡": "check-in",
+      "网红": "KOL/người nổi tiếng mạng",
+      "攻略": "hướng dẫn chi tiết",
+      "vlog": "vlog",
+      "日常": "cuộc sống thường ngày"
+    }
+  }
+}

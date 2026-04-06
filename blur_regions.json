@@ -1,0 +1,13 @@
+{
+  "regions": [
+    {
+      "x": 10,
+      "y": 77,
+      "width": 80,
+      "height": 8,
+      "start": "all",
+      "end": "all",
+      "label": "bottom subtitle"
+    }
+  ]
+}

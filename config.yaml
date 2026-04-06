@@ -1,0 +1,181 @@
+# API Keys — set in .env file, LiteLLM reads them automatically
+# OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, etc.
+
+# LLM Provider (used for translation + metadata)
+llm:
+  # model: "openai/gpt-4o-mini"        # LiteLLM format: "provider/model"
+  model: "openai/MiniMax-M2.5"                      # MiniMax via OpenAI-compatible API
+  api_base: "https://api.minimax.io/v1"             # OpenAI-compatible base URL
+  fallback_model: null                # e.g. "anthropic/claude-haiku" for auto-fallback
+  temperature: 0.3
+  max_retries: 3
+  timeout: 60
+
+# Whisper STT
+stt:
+  model: "large-v3"          # tiny, base, small, medium, large-v3
+  language: "zh"
+  device: "auto"           # auto (detect best), cpu, cuda, mps (Apple Silicon)
+
+# Translation
+translation:
+  model: "openai/MiniMax-M2.5"   # Can override LLM model for translation
+  batch_size: 10           # Segments per API call
+  context_window: 2        # Context sentences before/after batch
+  length_aware: false      # Hint LLM to produce concise translations matching duration
+  target_syllable_rate: 4.5  # Target Vietnamese syllables per second for length hints
+  glossary_path: "glossary.json"  # Path to glossary file (null = disable)
+  topic_summary: true      # Auto-detect topic/summary before translating
+  max_retries: 2           # Retries per batch on validation failure
+
+# Script review (refine Vietnamese style before TTS)
+review:
+  enabled: true              # Review & refine Vietnamese text style before TTS
+  style: null                # Voice style: energetic, clear, dramatic (auto from --voice-style)
+  custom_prompt: null         # Custom style description (overrides style preset)
+  model: null                # Override LLM model (default: uses translation.model)
+  batch_size: 10             # Segments per LLM call
+
+# TTS
+tts:
+  voice: "vi-VN-HoaiMyNeural"
+  rate: "+0%"
+  pitch: "+0Hz"
+  volume: "+0%"
+  max_speed_factor: 1.5    # Max speed-up for long clips (atempo)
+  min_speed_factor: 0.9    # Min slow-down for short clips (atempo)
+  adaptive_rate: true      # Per-segment Edge-TTS rate adjustment
+  max_tts_rate_boost: "+30%"  # Max Edge-TTS rate increase per segment
+  overlap_protection: true # Trim clips that overflow into next segment
+  speed_mode: "uniform"    # "uniform" (consistent speed) or "adaptive" (per-segment)
+  speed_tolerance: 0.1     # ±10% deviation from median speed in uniform mode
+  max_overlap_seconds: 0.3 # Max overlap into next segment (seconds) before trimming
+
+# Blur (manual region-based)
+blur:
+  blur_strength: 50
+  regions_file: "blur_regions.json"  # JSON file with blur regions (in job dir)
+  mode: "subtitle_overlay"          # "blur" (default) or "subtitle_overlay"
+  ocr_sample_count: 9               # Frames to sample for auto OCR detection
+  ocr_min_confidence: 0.5           # Min OCR confidence threshold
+  ocr_min_frame_ratio: 0.3          # Min ratio of frames where text must appear
+  ocr_padding_pct: 2.0              # Extra padding around detected regions (%)
+
+# Video output
+output:
+  format: "mp4"
+  video_codec: "libx264"
+  video_crf: 23
+  video_preset: "medium"
+  audio_codec: "aac"
+  audio_bitrate: "192k"
+  subtitle_font: "Arial"
+  subtitle_size: 24
+  subtitle_color: "&H00FFFFFF"
+  subtitle_outline: 2
+  subtitle_display: "word"      # "word" (word-by-word) or "segment" (full segment)
+  subtitle_style: "card"        # "default" (classic) or "card" (rounded rect card style)
+  overlay_bg_color: "&H00FFFFFF"   # opaque white background for subtitle_overlay mode
+  overlay_text_color: "&H00000000" # black text for subtitle_overlay mode
+  hw_accel: "auto"         # auto (VideoToolbox on macOS), true, false
+
+# Download
+download:
+  quality: "best"
+  format: "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]"
+  proxy: null
+
+# Visible watermark overlay
+watermark:
+  enabled: true
+  logo_path: "logo.png"        # Relative to project root (PNG with alpha)
+  mode: "moving"               # "static" (fixed position) or "moving" (bouncing)
+  opacity: 0.25                # 0.0 (invisible) → 1.0 (opaque)
+  scale_ratio: 0.2             # Logo width = 8% of video width
+  position: "bottom_right"     # top_left, top_right, bottom_left, bottom_right, center
+  padding: 15                  # Pixel padding from edges
+  speed_x: 50                  # Moving mode: horizontal speed (px/s)
+  speed_y: 30                  # Moving mode: vertical speed (px/s)
+
+# Background music
+bgm:
+  enabled: false              # Disabled by default, enable via --bgm flag
+  volume: 0.1                 # BGM volume (0.0-1.0), low to not overpower voiceover
+  tts_volume_boost: 3.0       # TTS volume multiplier when mixing with BGM (1.0 = no boost)
+  fade_in: 2.0                # Fade in duration (seconds)
+  fade_out: 3.0               # Fade out duration (seconds)
+  loop: true                  # Loop BGM if shorter than video
+  library_dir: "bgm"          # Directory containing BGM files
+
+# Sticker overlay (rotating stickers from subfolder)
+sticker:
+  library_dir: "stickers"       # Root directory containing sticker subfolders
+  duration: 5.0                 # Display duration per sticker (seconds)
+  position: "top_right"         # top_left, top_right, bottom_left, bottom_right, center
+  scale_ratio: 0.20             # Sticker width = 12% of video width
+  opacity: 0.9                  # 0.0 (invisible) → 1.0 (opaque)
+  padding: 30                   # Pixel padding from edges
+  fade_duration: 0.5            # Fade in/out duration per sticker (seconds)
+
+# Video transforms (uniqueness / anti-duplicate detection)
+transform:
+  trim_in: 0.0               # Seconds to cut from video start
+  trim_out: 0.0              # Seconds to cut from video end
+  zoom: 1.0                  # Zoom out factor (0.8 = 20% zoom out, 1.0 = disabled)
+  flip_horizontal: false      # Mirror video horizontally
+  rotation_max: 0.0          # Max random rotation degrees (e.g. 2.0, 0 = disabled)
+  border_width: 0            # Border width in pixels (0 = disabled)
+  border_color: "random"     # "random" for random color each run, or hex "#FF0000"
+  brightness_range: 0.0      # Random brightness delta (e.g. 0.05, 0 = disabled)
+  contrast_range: 0.0        # Random contrast delta (e.g. 0.1, 0 = disabled)
+  saturation_range: 0.0      # Random saturation delta (e.g. 0.1, 0 = disabled)
+  noise_strength: 0          # Invisible noise level (0-10, 0 = disabled)
+
+# Thumbnail generation
+thumbnail:
+  enabled: true              # Auto-generate thumbnail from best video frame
+  sample_count: 10           # Frames to sample for quality scoring
+  text_overlay: true         # Add Vietnamese title text on thumbnail
+  logo_overlay: true         # Add logo watermark on thumbnail
+  gradient_overlay: true     # Dark gradient at bottom for text readability
+  quality: 95                # JPEG quality (1-100)
+  platforms:                 # Target platforms: landscape (1280x720), portrait (1080x1920), square (1080x1080)
+    - "landscape"
+
+# Pipeline runtime settings (saved in config snapshot for resume)
+pipeline:
+  blur_regions: null           # "default" (use project root file), "skip", or path to JSON
+  bgm: null                    # Path or filename in bgm/ library (null = disabled)
+  sticker: null                # Subfolder name in stickers/ library (null = disabled)
+  parallel: false              # Run STT+Blur branches in parallel
+  keep_temp: false             # Keep temp files after completion
+  skip_metadata: false         # Skip metadata generation step
+  skip_tts: false              # Skip TTS — subtitle + BGM only (requires --bgm)
+  subtitle_file: null           # Custom subtitle file (ASS/SRT) — skips stt/translate/review
+
+# Human-in-the-loop review
+human_review:
+  enabled: false               # Master toggle (--human-review to enable)
+  translation: true            # Review translated script before TTS
+  blur: true                   # Preview blur regions before applying
+  editor: null                 # Override $EDITOR for editing files
+  auto_open_preview: true      # Auto-open preview images (macOS/Linux)
+
+# Card-style subtitle (TikTok/Shorts style rounded rect + bold text)
+card_subtitle:
+  card_width_ratio: 0.8       # Card width as fraction of video width
+  bottom_ratio: 0.8          # Bottom edge Y position as fraction of height
+  border_radius: 20           # Rounded corner radius (at 720px base width)
+  font_size: 34               # Font size (at 720px base width)
+  padding: 16                 # Vertical padding inside card
+  line_height: 44             # Line height (at 720px base width)
+  chars_per_line: 30          # Max characters per line for line breaking
+  bg_color: "&H00FFFFFF"      # White card background (ASS &HAABBGGRR)
+  text_color: "&H00000000"    # Black text (ASS &HAABBGGRR)
+  font_name: "Arial"
+
+# Analytics & monitoring
+analytics:
+  enabled: true                # Track metrics per job (--no-analytics to disable)
+  db_path: "analytics.db"     # SQLite database for cross-job analytics
+  track_llm_cost: true        # Calculate LLM cost via litellm (may fail for custom models)
