@@ -171,7 +171,8 @@ python -m src.main run "https://..." --dry-run
 | `re-render --job <ID> --subtitle-file <PATH>` | Re-render video với phụ đề đã sửa |
 | `config --show` | Hiện cấu hình hiện tại |
 | `blur-init` | Tạo template `blur_regions.json` |
-| `ocr-detect <video>` | Phát hiện vùng phụ đề bằng OCR (standalone) |
+| `ocr-detect --video <PATH>` | Phát hiện vùng phụ đề bằng OCR (standalone) |
+| `stats` | Xem analytics dashboard (thống kê jobs, steps, chi phí LLM) |
 
 ### Chạy pipeline
 
@@ -263,6 +264,19 @@ python -m src.main blur-init
 
 # Tạo template trong job dir
 python -m src.main blur-init --job abc123
+
+# Xem analytics dashboard
+python -m src.main stats
+
+# Xem chi tiết 1 job
+python -m src.main stats --job abc123
+
+# Export analytics
+python -m src.main stats --export csv
+python -m src.main stats --export json
+
+# Xóa toàn bộ analytics data
+python -m src.main stats --clear
 ```
 
 ---
@@ -426,11 +440,14 @@ Các bước `tts` và `compose` tự động chọn file SRT tốt nhất theo 
 | `--parallel` | `false` | Chạy song song STT+Blur branches |
 | `--keep-temp` | `false` | Giữ temp files sau khi hoàn thành |
 | `--no-metadata` | `false` | Bỏ qua bước metadata |
+| `--skip-tts` | `false` | Bỏ qua TTS — chỉ subtitle + BGM (yêu cầu `--bgm`) |
 | `--voice-style STYLE` | — | Preset giọng TTS: `energetic`, `clear`, `dramatic` |
 | `--skip-review` | `false` | Bỏ qua bước review script (LLM) |
 | `--no-thumbnail` | `false` | Bỏ qua bước thumbnail |
 | `--thumbnail-text TEXT` | — | Override text hiển thị trên thumbnail |
+| `--no-analytics` | `false` | Tắt tracking metrics cho lần chạy này |
 | `--subtitle-file PATH` | `null` | File phụ đề tùy chỉnh (`.srt` hoặc `.ass`), bỏ qua stt/translate/review |
+| `--output PATH` | `null` | Thư mục output (chỉ lệnh `run`) |
 | `--from-step STEP` | — | Chạy từ step cụ thể |
 | `--step STEP` | — | Chạy 1 step duy nhất |
 
@@ -448,7 +465,7 @@ Các bước `tts` và `compose` tự động chọn file SRT tốt nhất theo 
 
 | Flag | Mặc định | Mô tả |
 |------|----------|--------|
-| `--subtitle-style STYLE` | `card` | `default` (classic ASS) hoặc `card` (TikTok-style) |
+| `--subtitle-style STYLE` | `default` | `default` (classic ASS) hoặc `card` (TikTok-style) |
 | `--subtitle-size N` | `24` | Cỡ chữ subtitle |
 | `--subtitle-font FONT` | `Arial` | Font chữ subtitle |
 | `--subtitle-display MODE` | `word` | `word` (từng từ) hoặc `segment` (cả câu) |
@@ -475,7 +492,7 @@ Các bước `tts` và `compose` tự động chọn file SRT tốt nhất theo 
 | Flag | Mặc định | Mô tả |
 |------|----------|--------|
 | `--no-watermark` | — | Tắt watermark |
-| `--watermark-mode MODE` | `moving` | `static` hoặc `moving` (bouncing) |
+| `--watermark-mode MODE` | `static` | `static` hoặc `moving` (bouncing) |
 | `--watermark-opacity N` | `0.25` | Độ trong suốt (0.0–1.0) |
 | `--watermark-position POS` | `bottom_right` | `top_left`, `top_right`, `bottom_left`, `bottom_right`, `center` |
 | `--watermark-logo PATH` | `logo.png` | Đường dẫn file logo (PNG with alpha) |
@@ -492,10 +509,10 @@ Các bước `tts` và `compose` tự động chọn file SRT tốt nhất theo 
 
 | Flag | Mặc định | Mô tả |
 |------|----------|--------|
-| `--blur-strength N` | `50` | Cường độ Gaussian blur |
-| `--blur-mode MODE` | `subtitle_overlay` | `blur` hoặc `subtitle_overlay` |
-| `--ocr-samples N` | `5` | Số frames sample cho OCR detection |
-| `--ocr-confidence N` | `0.6` | Ngưỡng confidence OCR (0.0–1.0) |
+| `--blur-strength N` | `15` | Cường độ Gaussian blur |
+| `--blur-mode MODE` | `blur` | `blur` hoặc `subtitle_overlay` |
+| `--ocr-samples N` | `9` | Số frames sample cho OCR detection |
+| `--ocr-confidence N` | `0.5` | Ngưỡng confidence OCR (0.0–1.0) |
 
 ### LLM / Translation
 
@@ -569,7 +586,7 @@ python -m src.main config --show
 | `model` | string | `openai/gpt-4o-mini` | Override LLM model cho dịch |
 | `batch_size` | int | `10` | Số segments mỗi API call |
 | `context_window` | int | `2` | Số câu context trước/sau batch |
-| `length_aware` | bool | `false` | Gợi ý LLM dịch ngắn gọn phù hợp thời lượng |
+| `length_aware` | bool | `true` | Gợi ý LLM dịch ngắn gọn phù hợp thời lượng |
 | `target_syllable_rate` | float | `4.5` | Tốc độ âm tiết tiếng Việt mục tiêu (syllables/sec) |
 | `glossary_path` | string | `null` | Path đến file glossary JSON |
 | `topic_summary` | bool | `true` | Bật topic detection tự động (LLM phân tích nội dung) |
@@ -593,8 +610,8 @@ python -m src.main config --show
 | `rate` | string | `+0%` | Tốc độ nói |
 | `pitch` | string | `+0Hz` | Cao độ |
 | `volume` | string | `+0%` | Âm lượng |
-| `max_speed_factor` | float | `1.5` | Max speed-up (atempo) |
-| `min_speed_factor` | float | `0.9` | Min slow-down (atempo) |
+| `max_speed_factor` | float | `1.8` | Max speed-up (atempo) |
+| `min_speed_factor` | float | `0.8` | Min slow-down (atempo) |
 | `adaptive_rate` | bool | `true` | Điều chỉnh rate per-segment |
 | `max_tts_rate_boost` | string | `+30%` | Max Edge-TTS rate increase per segment |
 | `overlap_protection` | bool | `true` | Trim clips overflow vào segment tiếp |
@@ -606,13 +623,13 @@ python -m src.main config --show
 
 | Field | Type | Mặc định | Mô tả |
 |-------|------|----------|--------|
-| `blur_strength` | int | `50` | Cường độ Gaussian blur |
+| `blur_strength` | int | `15` | Cường độ Gaussian blur |
 | `regions_file` | string | `blur_regions.json` | File JSON chứa vùng blur |
-| `mode` | string | `subtitle_overlay` | `blur` hoặc `subtitle_overlay` |
-| `ocr_samples` | int | `5` | Số frames sample cho OCR |
-| `ocr_confidence` | float | `0.6` | Ngưỡng confidence OCR |
-| `ocr_chinese_ratio` | float | `0.3` | Tỉ lệ ký tự CJK tối thiểu để coi là tiếng Trung |
-| `ocr_frame_threshold` | float | `0.3` | Tỉ lệ frames tối thiểu phải detect cùng vùng |
+| `mode` | string | `blur` | `blur` hoặc `subtitle_overlay` |
+| `ocr_sample_count` | int | `9` | Số frames sample cho OCR |
+| `ocr_min_confidence` | float | `0.5` | Ngưỡng confidence OCR |
+| `ocr_min_frame_ratio` | float | `0.3` | Tỉ lệ frames tối thiểu detect cùng vùng |
+| `ocr_padding_pct` | float | `2.0` | Extra padding quanh vùng detected (%) |
 
 #### `output:` — Video Output
 
@@ -629,7 +646,7 @@ python -m src.main config --show
 | `subtitle_color` | string | `&H00FFFFFF` | Màu chữ (ASS format) |
 | `subtitle_outline` | int | `2` | Viền chữ |
 | `subtitle_display` | string | `word` | `word` hoặc `segment` |
-| `subtitle_style` | string | `card` | `default` hoặc `card` |
+| `subtitle_style` | string | `default` | `default` hoặc `card` |
 | `hw_accel` | string | `auto` | Hardware encoding |
 
 #### `download:` — Tải video
@@ -646,9 +663,9 @@ python -m src.main config --show
 |-------|------|----------|--------|
 | `enabled` | bool | `true` | Bật/tắt watermark |
 | `logo_path` | string | `logo.png` | File logo (PNG with alpha) |
-| `mode` | string | `moving` | `static` hoặc `moving` (bouncing) |
+| `mode` | string | `static` | `static` hoặc `moving` (bouncing) |
 | `opacity` | float | `0.25` | Độ trong suốt |
-| `scale_ratio` | float | `0.2` | Logo width = N% video width |
+| `scale_ratio` | float | `0.08` | Logo width = N% video width |
 | `position` | string | `bottom_right` | Vị trí (static mode) |
 | `padding` | int | `15` | Padding từ cạnh (px) |
 | `speed_x` | int | `50` | Moving: tốc độ ngang (px/s) |
@@ -659,8 +676,8 @@ python -m src.main config --show
 | Field | Type | Mặc định | Mô tả |
 |-------|------|----------|--------|
 | `enabled` | bool | `false` | Bật khi dùng `--bgm` |
-| `volume` | float | `0.1` | Âm lượng BGM (0.0–1.0) |
-| `tts_volume_boost` | float | `3.0` | TTS boost khi trộn BGM |
+| `volume` | float | `0.15` | Âm lượng BGM (0.0–1.0) |
+| `tts_volume_boost` | float | `1.5` | TTS boost khi trộn BGM |
 | `fade_in` | float | `2.0` | Fade-in (giây) |
 | `fade_out` | float | `3.0` | Fade-out (giây) |
 | `loop` | bool | `true` | Loop nếu BGM ngắn hơn video |
@@ -673,9 +690,9 @@ python -m src.main config --show
 | `library_dir` | string | `stickers` | Thư mục gốc chứa subfolder sticker |
 | `duration` | float | `5.0` | Thời gian hiển thị mỗi sticker (giây) |
 | `position` | string | `top_right` | Vị trí |
-| `scale_ratio` | float | `0.20` | Sticker width = N% video width |
+| `scale_ratio` | float | `0.12` | Sticker width = N% video width |
 | `opacity` | float | `0.9` | Độ trong suốt |
-| `padding` | int | `30` | Padding (px) |
+| `padding` | int | `20` | Padding (px) |
 | `fade_duration` | float | `0.5` | Fade in/out (giây) |
 
 #### `transform:` — Chống trùng lặp
@@ -704,6 +721,7 @@ python -m src.main config --show
 | `parallel` | bool | `false` | Chạy song song |
 | `keep_temp` | bool | `false` | Giữ temp files |
 | `skip_metadata` | bool | `false` | Bỏ qua metadata step |
+| `skip_tts` | bool | `false` | Bỏ qua TTS — chỉ subtitle + BGM (yêu cầu bgm) |
 | `subtitle_file` | string | `null` | File phụ đề tùy chỉnh (`.srt`/`.ass`) |
 | `thumbnail_text` | string | `null` | Override text trên thumbnail |
 
@@ -722,19 +740,19 @@ python -m src.main config --show
 | Field | Type | Mặc định | Mô tả |
 |-------|------|----------|--------|
 | `enabled` | bool | `true` | Bật/tắt thumbnail generation |
-| `num_candidates` | int | `10` | Số frames ứng viên (sample 10%-90% video) |
-| `logo_path` | string | `logo.png` | Path file logo (PNG with alpha) |
-| `logo_opacity` | float | `0.7` | Độ trong suốt logo (0.0–1.0) |
-| `gradient_alpha` | int | `180` | Gradient overlay opacity (0–255) |
-| `platforms` | list | `["landscape", "portrait", "square"]` | Platform output: `landscape` 1280×720, `portrait` 1080×1920, `square` 1080×1080 |
-| `jpeg_quality` | int | `92` | Chất lượng JPEG output (0–100) |
+| `sample_count` | int | `10` | Số frames ứng viên (sample 10%-90% video) |
+| `text_overlay` | bool | `true` | Thêm title text lên thumbnail |
+| `logo_overlay` | bool | `true` | Thêm logo watermark lên thumbnail |
+| `gradient_overlay` | bool | `true` | Gradient đen ở dưới cho chữ dễ đọc |
+| `quality` | int | `95` | Chất lượng JPEG output (1–100) |
+| `platforms` | list | `["landscape"]` | Platform output: `landscape` 1280×720, `portrait` 1080×1920, `square` 1080×1080 |
 
 #### `card_subtitle:` — Card-style Subtitle
 
 | Field | Type | Mặc định | Mô tả |
 |-------|------|----------|--------|
 | `card_width_ratio` | float | `0.8` | Card width = N% video width |
-| `bottom_ratio` | float | `0.8` | Vị trí Y đáy card (% chiều cao) |
+| `bottom_ratio` | float | `0.85` | Vị trí Y đáy card (% chiều cao) |
 | `border_radius` | int | `20` | Bo tròn (px @ 720px) |
 | `font_size` | int | `34` | Cỡ chữ (@ 720px) |
 | `padding` | int | `16` | Padding trong card (px) |
@@ -743,6 +761,14 @@ python -m src.main config --show
 | `bg_color` | string | `&H00FFFFFF` | Màu nền card (ASS &HAABBGGRR) |
 | `text_color` | string | `&H00000000` | Màu chữ (ASS) |
 | `font_name` | string | `Arial` | Font chữ |
+
+#### `analytics:` — Analytics & Monitoring
+
+| Field | Type | Mặc định | Mô tả |
+|-------|------|----------|--------|
+| `enabled` | bool | `true` | Bật/tắt tracking metrics per job (`--no-analytics`) |
+| `db_path` | string | `analytics.db` | Đường dẫn SQLite database |
+| `track_llm_cost` | bool | `true` | Tính chi phí LLM qua LiteLLM |
 
 ### Voice Style Presets
 
@@ -905,15 +931,15 @@ Thay vì tạo `blur_regions.json` thủ công, dùng OCR để **tự động p
 python -m src.main run "https://..." --blur-regions auto
 
 # Standalone: chỉ detect, xuất blur_regions.json
-python -m src.main ocr-detect path/to/video.mp4
+python -m src.main ocr-detect --video path/to/video.mp4
 
 # Với tuning
-python -m src.main ocr-detect video.mp4 --ocr-samples 8 --ocr-confidence 0.5
+python -m src.main ocr-detect --video video.mp4 --samples 8 --confidence 0.5
 ```
 
 ### Flow hoạt động
 
-1. **Sample frames** — Trích N frames đều từ 10%→90% video (`ocr_samples`, mặc định 5)
+1. **Sample frames** — Trích N frames đều từ 10%→90% video (`ocr_sample_count`, mặc định 9)
 2. **OCR detect** — RapidOCR nhận dạng text trên mỗi frame
 3. **Filter Chinese** — Chỉ giữ text có ≥30% ký tự CJK (Unicode U+4E00–U+9FFF)
 4. **Cluster by Y** — Nhóm detections theo vị trí Y (tolerance 5% chiều cao frame)
@@ -925,10 +951,10 @@ python -m src.main ocr-detect video.mp4 --ocr-samples 8 --ocr-confidence 0.5
 ```yaml
 # config.yaml
 blur:
-  ocr_samples: 5           # Số frames sample
-  ocr_confidence: 0.6      # Ngưỡng confidence tối thiểu
-  ocr_chinese_ratio: 0.3   # Tỉ lệ CJK chars tối thiểu
-  ocr_frame_threshold: 0.3 # Tỉ lệ frames tối thiểu detect cùng vùng
+  ocr_sample_count: 9      # Số frames sample
+  ocr_min_confidence: 0.5   # Ngưỡng confidence tối thiểu
+  ocr_min_frame_ratio: 0.3  # Tỉ lệ frames tối thiểu detect cùng vùng
+  ocr_padding_pct: 2.0      # Extra padding around detected regions (%)
 ```
 
 ### Cài đặt OCR engine
@@ -1048,7 +1074,7 @@ Tự động tạo thumbnail hấp dẫn từ frame tốt nhất của video, c�
 ### Cách dùng
 
 ```bash
-# Mặc định: bật, tạo thumbnail cho 3 platforms
+# Mặc định: bật, tạo thumbnail cho platform landscape
 python -m src.main run "https://..."
 
 # Tắt thumbnail
@@ -1092,15 +1118,15 @@ Resize dùng **scale-to-cover** + **center-crop** (không bị méo).
 # config.yaml
 thumbnail:
   enabled: true
-  num_candidates: 10
-  logo_path: "logo.png"
-  logo_opacity: 0.7
-  gradient_alpha: 180
+  sample_count: 10
+  text_overlay: true
+  logo_overlay: true
+  gradient_overlay: true
+  quality: 95
   platforms:
     - landscape
-    - portrait
-    - square
-  jpeg_quality: 92
+    # - portrait    # Thêm nếu cần 1080×1920
+    # - square      # Thêm nếu cần 1080×1080
 ```
 
 ### Output files

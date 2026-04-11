@@ -4,8 +4,14 @@
 # LLM Provider (used for translation + metadata)
 llm:
   # model: "openai/gpt-4o-mini"        # LiteLLM format: "provider/model"
-  model: "openai/MiniMax-M2.5"                      # MiniMax via OpenAI-compatible API
-  api_base: "https://api.minimax.io/v1"             # OpenAI-compatible base URL
+  # model: "openai/MiniMax-M2.5"                      # MiniMax via OpenAI-compatible API
+  # api_base: "https://api.minimax.io/v1"             # OpenAI-compatible base URL
+  # fallback_model: null                # e.g. "anthropic/claude-haiku" for auto-fallback
+  # temperature: 0.3
+  # max_retries: 3
+  # timeout: 60
+
+  model: "gemini/gemini-3-flash-preview"                      # MiniMax via OpenAI-compatible API   
   fallback_model: null                # e.g. "anthropic/claude-haiku" for auto-fallback
   temperature: 0.3
   max_retries: 3
@@ -19,7 +25,7 @@ stt:
 
 # Translation
 translation:
-  model: "openai/MiniMax-M2.5"   # Can override LLM model for translation
+  model: "gemini/gemini-3-flash-preview"    # Can override LLM model for translation
   batch_size: 10           # Segments per API call
   context_window: 2        # Context sentences before/after batch
   length_aware: false      # Hint LLM to produce concise translations matching duration
